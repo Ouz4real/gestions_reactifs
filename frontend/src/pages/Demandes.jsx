@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Plus, X, Clock, CheckCircle, XCircle, Package, Eye } from 'lucide-react'
@@ -11,6 +11,16 @@ import Pagination from '../components/Pagination'
 
 const PAGE_SIZE = 8
 
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const h = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', h)
+    return () => window.removeEventListener('resize', h)
+  }, [])
+  return isMobile
+}
+
 const STATUT_CONFIG = {
   EN_ATTENTE: { bg: '#fef3e2', color: '#e67e22', Icon: Clock,        label: 'En attente' },
   VALIDEE:    { bg: '#eafaf1', color: '#27ae60', Icon: CheckCircle,  label: 'Validée' },
@@ -21,10 +31,11 @@ const STATUT_CONFIG = {
 export default function Demandes() {
   const qc = useQueryClient()
   const [modal, setModal] = useState(false)
-  const [detail, setDetail] = useState(null) // demande sélectionnée pour le détail
+  const [detail, setDetail] = useState(null)
   const [error, setError] = useState(null)
   const [page, setPage] = useState(1)
   const { register, handleSubmit, reset } = useForm()
+  const isMobile = useIsMobile()
 
   const { data: demandes = [], isLoading } = useQuery({
     queryKey: ['mes-demandes'],
@@ -55,43 +66,77 @@ export default function Demandes() {
 
       {isLoading ? <Spinner /> : (
         <div style={styles.tableWrap}>
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                {['Produit', 'Quantité', 'Motif', 'Statut', 'Date', 'Actions'].map(h => (
-                  <th key={h} style={styles.th}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
+          {isMobile ? (
+            <div style={{ padding: '8px 0' }}>
               {paginated.map(d => {
                 const cfg = STATUT_CONFIG[d.statut] || {}
                 return (
-                  <tr key={d.id}>
-                    <td style={styles.td}>{d.produitNom}</td>
-                    <td style={styles.td}>{d.quantiteDemandee}</td>
-                    <td style={styles.td}>{d.motif || '—'}</td>
-                    <td style={styles.td}>
+                  <div key={d.id} style={styles.card}>
+                    <div style={styles.cardTop}>
+                      <span style={{ fontSize: 15, fontWeight: 700, color: '#1a3c5e' }}>{d.produitNom}</span>
                       <span style={{ ...styles.badge, background: cfg.bg, color: cfg.color }}>
                         {cfg.Icon && <cfg.Icon size={11} />} {cfg.label}
                       </span>
-                    </td>
-                    <td style={styles.td}>{new Date(d.dateCreation).toLocaleDateString('fr-FR')}</td>
-                    <td style={styles.td}>
-                      <button style={styles.btnDetail} onClick={() => setDetail(d)}>
-                        <Eye size={14} /> Voir détails
-                      </button>
-                    </td>
-                  </tr>
+                    </div>
+                    <div style={styles.cardRow}>
+                      <span style={styles.cardLabel}>Quantité</span>
+                      <span style={styles.cardVal}>{d.quantiteDemandee}</span>
+                    </div>
+                    {d.motif && (
+                      <div style={styles.cardRow}>
+                        <span style={styles.cardLabel}>Motif</span>
+                        <span style={{ ...styles.cardVal, maxWidth: '60%', textAlign: 'right' }}>{d.motif}</span>
+                      </div>
+                    )}
+                    <div style={styles.cardRow}>
+                      <span style={styles.cardLabel}>Date</span>
+                      <span style={styles.cardVal}>{new Date(d.dateCreation).toLocaleDateString('fr-FR')}</span>
+                    </div>
+                    <button style={{ ...styles.btnDetail, marginTop: 10, width: '100%', justifyContent: 'center' }} onClick={() => setDetail(d)}>
+                      <Eye size={14} /> Voir détails
+                    </button>
+                  </div>
                 )
               })}
-              {demandes.length === 0 && (
-                <tr><td colSpan={6} style={{ ...styles.td, textAlign: 'center', color: '#aaa', padding: 32 }}>
-                  Aucune demande
-                </td></tr>
-              )}
-            </tbody>
-          </table>
+              {demandes.length === 0 && <div style={{ textAlign: 'center', color: '#aaa', padding: 32 }}>Aucune demande</div>}
+            </div>
+          ) : (
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  {['Produit', 'Quantité', 'Motif', 'Statut', 'Date', 'Actions'].map(h => (
+                    <th key={h} style={styles.th}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map(d => {
+                  const cfg = STATUT_CONFIG[d.statut] || {}
+                  return (
+                    <tr key={d.id}>
+                      <td style={styles.td}>{d.produitNom}</td>
+                      <td style={styles.td}>{d.quantiteDemandee}</td>
+                      <td style={styles.td}>{d.motif || '—'}</td>
+                      <td style={styles.td}>
+                        <span style={{ ...styles.badge, background: cfg.bg, color: cfg.color }}>
+                          {cfg.Icon && <cfg.Icon size={11} />} {cfg.label}
+                        </span>
+                      </td>
+                      <td style={styles.td}>{new Date(d.dateCreation).toLocaleDateString('fr-FR')}</td>
+                      <td style={styles.td}>
+                        <button style={styles.btnDetail} onClick={() => setDetail(d)}>
+                          <Eye size={14} /> Voir détails
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+                {demandes.length === 0 && (
+                  <tr><td colSpan={6} style={{ ...styles.td, textAlign: 'center', color: '#aaa', padding: 32 }}>Aucune demande</td></tr>
+                )}
+              </tbody>
+            </table>
+          )}
           <Pagination page={page} totalPages={totalPages} onChange={setPage} />
         </div>
       )}
@@ -217,8 +262,8 @@ const styles = {
     borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
   },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
-  modal: { background: '#fff', borderRadius: 14, padding: 28, width: 440, boxShadow: '0 8px 40px rgba(0,0,0,0.18)' },
-  modalDetail: { background: '#fff', borderRadius: 14, padding: 28, width: 480, boxShadow: '0 8px 40px rgba(0,0,0,0.18)' },
+  modal: { background: '#fff', borderRadius: 14, padding: 28, width: 'min(440px, 95vw)', boxShadow: '0 8px 40px rgba(0,0,0,0.18)', maxHeight: '90vh', overflowY: 'auto' },
+  modalDetail: { background: '#fff', borderRadius: 14, padding: 28, width: 'min(480px, 95vw)', boxShadow: '0 8px 40px rgba(0,0,0,0.18)', maxHeight: '90vh', overflowY: 'auto' },
   modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   modalTitle: { fontSize: 17, color: '#1a3c5e', margin: 0, fontWeight: 700 },
   closeBtn: { background: 'none', border: 'none', cursor: 'pointer', color: '#888', padding: 4 },
@@ -231,4 +276,9 @@ const styles = {
   input: { width: '100%', padding: '9px 12px', border: '1px solid #e0e4ea', borderRadius: 8, fontSize: 14, boxSizing: 'border-box' },
   btnPrimary: { background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', cursor: 'pointer', fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 },
   btnSecondary: { background: '#f1f3f5', color: '#444', border: 'none', borderRadius: 8, padding: '9px 18px', cursor: 'pointer', fontWeight: 600, fontSize: 14 },
+  card: { background: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 10, boxShadow: '0 1px 4px rgba(0,0,0,0.07)', border: '1px solid #f0f2f5' },
+  cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 },
+  cardRow: { display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderTop: '1px solid #f5f5f5' },
+  cardLabel: { fontSize: 12, color: '#888' },
+  cardVal: { fontSize: 13, fontWeight: 600, color: '#333' },
 }

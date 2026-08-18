@@ -67,3 +67,49 @@ input:focus, select:focus, textarea:focus {
   border-color: #2563eb !important;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  /* Tableaux scrollables horizontalement */
+  table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+
+  /* Padding réduit sur mobile */
+  main {
+    padding: 0 12px 20px !important;
+  }
+
+  /* Grilles dashboard : 1 colonne sur mobile */
+  .dashboard-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Modales : plein écran sur mobile */
+  .modal-responsive {
+    width: 95vw !important;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  /* Dropdowns notifications : largeur adaptée */
+  .notif-dropdown {
+    min-width: 280px !important;
+    right: -60px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Très petit écran */
+  h1 {
+    font-size: 15px !important;
+  }
+
+  table th, table td {
+    padding: 8px 10px !important;
+    font-size: 12px !important;
+  }
+}

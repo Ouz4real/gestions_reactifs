@@ -27,7 +27,7 @@ const NAV_ITEMS = [
   { to: '/aide',                   label: 'Aide & Support',      Icon: HelpCircle,      roles: null },
 ]
 
-export default function Sidebar({ collapsed, onToggle }) {
+export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onMobileClose }) {
   const { user, logoutUser, hasRole } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -37,21 +37,34 @@ export default function Sidebar({ collapsed, onToggle }) {
   const confirmLogout = () => { logoutUser(); navigate('/login') }
 
   const visibleItems = NAV_ITEMS.filter(item => !item.roles || hasRole(...item.roles))
-
-  // Correspondance exacte — "/demandes" n'est jamais actif sur "/demandes/validation"
   const isActive = (to) => location.pathname === to
 
-  const W = collapsed ? 68 : 240
+  // Sur mobile : sidebar en overlay. Sur desktop : sidebar fixe classique.
+  const W = isMobile ? 240 : (collapsed ? 68 : 240)
+
+  const sidebarStyle = isMobile
+    ? {
+        ...styles.sidebar,
+        width: 240,
+        transform: mobileOpen ? 'translateX(0)' : 'translateX(-100%)',
+        transition: 'transform 0.25s ease',
+        zIndex: 200,
+      }
+    : { ...styles.sidebar, width: W }
+
+  const handleNavClick = () => {
+    if (isMobile) onMobileClose()
+  }
 
   return (
-    <aside style={{ ...styles.sidebar, width: W }}>
+    <aside style={sidebarStyle}>
 
       {/* Brand */}
       <div style={styles.brand}>
         <div style={styles.brandIconWrap}>
           <FlaskConical size={20} color="#fff" />
         </div>
-        {!collapsed && (
+        {(!collapsed || isMobile) && (
           <div style={styles.brandText}>
             <div style={styles.brandName}>Réactifs UASZ</div>
             <div style={styles.brandSub}>Laboratoire UFR-SS</div>
@@ -59,42 +72,28 @@ export default function Sidebar({ collapsed, onToggle }) {
         )}
       </div>
 
-      {/* Toggle button — déplacé dans la Topbar */}
-
       {/* Nav */}
       <nav style={styles.nav}>
         {visibleItems.map(({ to, label, Icon }) => (
           <Link
             key={to}
             to={to}
-            title={collapsed ? label : undefined}
+            title={(!isMobile && collapsed) ? label : undefined}
+            onClick={handleNavClick}
             style={{
               ...styles.navItem,
-              justifyContent: collapsed ? 'center' : 'flex-start',
+              justifyContent: (!isMobile && collapsed) ? 'center' : 'flex-start',
               ...(isActive(to) ? styles.navItemActive : {}),
             }}
           >
             <span style={{ ...styles.iconWrap, ...(isActive(to) ? styles.iconWrapActive : {}) }}>
               <Icon size={18} strokeWidth={1.8} />
             </span>
-            {!collapsed && <span style={styles.navLabel}>{label}</span>}
+            {(!collapsed || isMobile) && <span style={styles.navLabel}>{label}</span>}
           </Link>
         ))}
       </nav>
 
-
-
-
-      <ConfirmModal
-        isOpen={showLogoutConfirm}
-        icon="logout"
-        title="Déconnexion"
-        message="Voulez-vous vraiment vous déconnecter de la plateforme ?"
-        confirmLabel="Se déconnecter"
-        confirmColor="#e67e22"
-        onConfirm={confirmLogout}
-        onCancel={() => setShowLogoutConfirm(false)}
-      />
       <ConfirmModal
         isOpen={showLogoutConfirm}
         icon="logout"

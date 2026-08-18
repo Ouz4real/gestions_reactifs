@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -13,6 +13,16 @@ import Pagination from '../components/Pagination'
 const CATEGORIES = ['REACTIF', 'CONSOMMABLE']
 const PAGE_SIZE = 8
 
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const h = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', h)
+    return () => window.removeEventListener('resize', h)
+  }, [])
+  return isMobile
+}
+
 export default function Produits() {
   const { hasRole } = useAuth()
   const qc = useQueryClient()
@@ -22,6 +32,7 @@ export default function Produits() {
   const [search, setSearch] = useState('')
   const [filtreCategorie, setFiltreCategorie] = useState('')
   const { register, handleSubmit, reset, setValue } = useForm()
+  const isMobile = useIsMobile()
 
   const { data: produits = [], isLoading } = useQuery({
     queryKey: ['produits'],
@@ -99,57 +110,88 @@ export default function Produits() {
 
       {isLoading ? <Spinner /> : (
         <div style={styles.tableWrap}>
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                {['Nom', 'Catégorie', 'Type', 'Unité', 'Stock', 'Seuil', 'Statut', ...(hasRole('ROLE_ADMIN', 'ROLE_MAGASINIER') ? ['Actions'] : [])].map(h => (
-                  <th key={h} style={styles.th}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
+          {isMobile ? (
+            <div style={{ padding: '8px 0' }}>
               {paginated.map(p => (
-                <tr key={p.id} style={styles.tr}>
-                  <td style={styles.td}>
-                    <Link to={`/produits/${p.id}`} style={{ color: '#1a3c5e', fontWeight: 600 }}>
+                <div key={p.id} style={styles.card}>
+                  <div style={styles.cardTop}>
+                    <Link to={`/produits/${p.id}`} style={{ fontSize: 15, fontWeight: 700, color: '#1a3c5e', textDecoration: 'none' }}>
                       {p.nom}
                     </Link>
-                  </td>
-                  <td style={styles.td}>{p.categorie}</td>
-                  <td style={styles.td}>{p.type || '—'}</td>
-                  <td style={styles.td}>{p.unite || '—'}</td>
-                  <td style={{ ...styles.td, fontWeight: 700, color: p.enAlerte ? '#e74c3c' : '#27ae60' }}>
-                    {p.stockTotal}
-                  </td>
-                  <td style={styles.td}>{p.seuilAlerte}</td>
-                  <td style={styles.td}>
                     {p.enAlerte
                       ? <span style={styles.badgeDanger}><AlertTriangle size={11} /> Alerte</span>
                       : <span style={styles.badgeOk}><CheckCircle size={11} /> OK</span>}
-                  </td>
-                  <td style={styles.td}>
-                    {hasRole('ROLE_ADMIN', 'ROLE_MAGASINIER') && (
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button style={styles.btnIcon} onClick={() => openEdit(p)} title="Modifier">
-                          <Pencil size={14} />
-                        </button>
-                        <button style={styles.btnIconDanger}
-                          onClick={() => window.confirm('Supprimer ce produit ?') && deleteMutation.mutate(p.id)}
-                          title="Supprimer">
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
+                  </div>
+                  <div style={styles.cardRow}>
+                    <span style={styles.cardLabel}>Catégorie</span>
+                    <span style={styles.cardVal}>{p.categorie}</span>
+                  </div>
+                  <div style={styles.cardRow}>
+                    <span style={styles.cardLabel}>Stock</span>
+                    <span style={{ ...styles.cardVal, color: p.enAlerte ? '#e74c3c' : '#27ae60', fontWeight: 700 }}>
+                      {p.stockTotal} {p.unite}
+                    </span>
+                  </div>
+                  <div style={styles.cardRow}>
+                    <span style={styles.cardLabel}>Seuil alerte</span>
+                    <span style={styles.cardVal}>{p.seuilAlerte}</span>
+                  </div>
+                  {hasRole('ROLE_ADMIN', 'ROLE_MAGASINIER') && (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                      <button style={styles.btnIcon} onClick={() => openEdit(p)}><Pencil size={14} /></button>
+                      <button style={styles.btnIconDanger}
+                        onClick={() => window.confirm('Supprimer ce produit ?') && deleteMutation.mutate(p.id)}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  )}
+                </div>
               ))}
-              {produits.length === 0 && (
-                <tr><td colSpan={8} style={{ ...styles.td, textAlign: 'center', color: '#aaa', padding: 32 }}>
-                  Aucun produit enregistré
-                </td></tr>
-              )}
-            </tbody>
-          </table>
+              {produits.length === 0 && <div style={{ textAlign: 'center', color: '#aaa', padding: 32 }}>Aucun produit</div>}
+            </div>
+          ) : (
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  {['Nom', 'Catégorie', 'Type', 'Unité', 'Stock', 'Seuil', 'Statut', ...(hasRole('ROLE_ADMIN', 'ROLE_MAGASINIER') ? ['Actions'] : [])].map(h => (
+                    <th key={h} style={styles.th}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map(p => (
+                  <tr key={p.id} style={styles.tr}>
+                    <td style={styles.td}>
+                      <Link to={`/produits/${p.id}`} style={{ color: '#1a3c5e', fontWeight: 600 }}>{p.nom}</Link>
+                    </td>
+                    <td style={styles.td}>{p.categorie}</td>
+                    <td style={styles.td}>{p.type || '—'}</td>
+                    <td style={styles.td}>{p.unite || '—'}</td>
+                    <td style={{ ...styles.td, fontWeight: 700, color: p.enAlerte ? '#e74c3c' : '#27ae60' }}>{p.stockTotal}</td>
+                    <td style={styles.td}>{p.seuilAlerte}</td>
+                    <td style={styles.td}>
+                      {p.enAlerte
+                        ? <span style={styles.badgeDanger}><AlertTriangle size={11} /> Alerte</span>
+                        : <span style={styles.badgeOk}><CheckCircle size={11} /> OK</span>}
+                    </td>
+                    <td style={styles.td}>
+                      {hasRole('ROLE_ADMIN', 'ROLE_MAGASINIER') && (
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button style={styles.btnIcon} onClick={() => openEdit(p)} title="Modifier"><Pencil size={14} /></button>
+                          <button style={styles.btnIconDanger}
+                            onClick={() => window.confirm('Supprimer ce produit ?') && deleteMutation.mutate(p.id)}
+                            title="Supprimer"><Trash2 size={14} /></button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {produits.length === 0 && (
+                  <tr><td colSpan={8} style={{ ...styles.td, textAlign: 'center', color: '#aaa', padding: 32 }}>Aucun produit enregistré</td></tr>
+                )}
+              </tbody>
+            </table>
+          )}
           <Pagination page={page} totalPages={totalPages} onChange={setPage} />
         </div>
       )}
@@ -267,5 +309,11 @@ const styles = {
   modalActions: { display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 },
   input: { width: '100%', padding: '9px 12px', border: '1px solid #e0e4ea',
     borderRadius: 8, fontSize: 14, boxSizing: 'border-box', outline: 'none' },
+  card: { background: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 10,
+    boxShadow: '0 1px 4px rgba(0,0,0,0.07)', border: '1px solid #f0f2f5' },
+  cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  cardRow: { display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderTop: '1px solid #f5f5f5' },
+  cardLabel: { fontSize: 12, color: '#888' },
+  cardVal: { fontSize: 13, fontWeight: 600, color: '#333' },
 }
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { TrendingUp, TrendingDown, Search, X, Eye } from 'lucide-react'
 import { getHistorique } from '../api/stock'
 import Layout from '../components/Layout'
@@ -8,11 +8,22 @@ import Pagination from '../components/Pagination'
 
 const PAGE_SIZE = 10
 
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const h = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', h)
+    return () => window.removeEventListener('resize', h)
+  }, [])
+  return isMobile
+}
+
 export default function Historique() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [filtreType, setFiltreType] = useState('')
   const [detail, setDetail] = useState(null)
+  const isMobile = useIsMobile()
 
   const { data: mouvements = [], isLoading } = useQuery({
     queryKey: ['historique'],
@@ -66,40 +77,76 @@ export default function Historique() {
 
       {isLoading ? <Spinner /> : (
         <div style={styles.tableWrap}>
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                {['Date', 'Type', 'Produit', 'Quantité', 'Motif', 'Actions'].map(h => (
-                  <th key={h} style={styles.th}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
+          {isMobile ? (
+            // ── Vue cartes sur mobile ──
+            <div>
               {paginated.map(m => (
-                <tr key={m.id}>
-                  <td style={styles.td}>{new Date(m.dateMouvement).toLocaleString('fr-FR')}</td>
-                  <td style={styles.td}>
-                    {m.type === 'ENTREE'
-                      ? <span style={styles.badgeIn}><TrendingUp size={11} /> Entrée</span>
-                      : <span style={styles.badgeOut}><TrendingDown size={11} /> Sortie</span>}
-                  </td>
-                  <td style={styles.td}>{m.produitNom}</td>
-                  <td style={{ ...styles.td, fontWeight: 700 }}>{m.quantite}</td>
-                  <td style={styles.td}>{m.motif || '—'}</td>
-                  <td style={styles.td}>
-                    <button style={styles.btnDetail} onClick={() => setDetail(m)}>
-                      <Eye size={14} /> Voir détails
-                    </button>
-                  </td>
-                </tr>
+                <div key={m.id} style={styles.card}>
+                  <div style={styles.cardTop}>
+                    <span style={m.type === 'ENTREE' ? styles.badgeIn : styles.badgeOut}>
+                      {m.type === 'ENTREE'
+                        ? <><TrendingUp size={11} /> Entrée</>
+                        : <><TrendingDown size={11} /> Sortie</>}
+                    </span>
+                    <span style={styles.cardDate}>{new Date(m.dateMouvement).toLocaleString('fr-FR')}</span>
+                  </div>
+                  <div style={styles.cardProduit}>{m.produitNom}</div>
+                  <div style={styles.cardRow}>
+                    <span style={styles.cardLabel}>Quantité</span>
+                    <span style={styles.cardVal}>{m.quantite}</span>
+                  </div>
+                  {m.motif && (
+                    <div style={styles.cardRow}>
+                      <span style={styles.cardLabel}>Motif</span>
+                      <span style={{ ...styles.cardVal, maxWidth: '60%', textAlign: 'right' }}>{m.motif}</span>
+                    </div>
+                  )}
+                  <button style={styles.btnDetail} onClick={() => setDetail(m)}>
+                    <Eye size={14} /> Voir détails
+                  </button>
+                </div>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={6} style={{ ...styles.td, textAlign: 'center', color: '#aaa', padding: 32 }}>
-                  Aucun résultat
-                </td></tr>
+                <div style={{ textAlign: 'center', color: '#aaa', padding: 32 }}>Aucun résultat</div>
               )}
-            </tbody>
-          </table>
+            </div>
+          ) : (
+            // ── Vue tableau sur desktop ──
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  {['Date', 'Type', 'Produit', 'Quantité', 'Motif', 'Actions'].map(h => (
+                    <th key={h} style={styles.th}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map(m => (
+                  <tr key={m.id}>
+                    <td style={styles.td}>{new Date(m.dateMouvement).toLocaleString('fr-FR')}</td>
+                    <td style={styles.td}>
+                      {m.type === 'ENTREE'
+                        ? <span style={styles.badgeIn}><TrendingUp size={11} /> Entrée</span>
+                        : <span style={styles.badgeOut}><TrendingDown size={11} /> Sortie</span>}
+                    </td>
+                    <td style={styles.td}>{m.produitNom}</td>
+                    <td style={{ ...styles.td, fontWeight: 700 }}>{m.quantite}</td>
+                    <td style={styles.td}>{m.motif || '—'}</td>
+                    <td style={styles.td}>
+                      <button style={styles.btnDetail} onClick={() => setDetail(m)}>
+                        <Eye size={14} /> Voir détails
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr><td colSpan={6} style={{ ...styles.td, textAlign: 'center', color: '#aaa', padding: 32 }}>
+                    Aucun résultat
+                  </td></tr>
+                )}
+              </tbody>
+            </table>
+          )}
           <Pagination page={page} totalPages={totalPages} onChange={setPage} />
         </div>
       )}
@@ -173,8 +220,8 @@ const styles = {
     color: '#2563eb', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
-  modal: { background: '#fff', borderRadius: 14, padding: 28, width: 460,
-    boxShadow: '0 8px 40px rgba(0,0,0,0.18)' },
+  modal: { background: '#fff', borderRadius: 14, padding: 28, width: 'min(460px, 95vw)',
+    boxShadow: '0 8px 40px rgba(0,0,0,0.18)', maxHeight: '90vh', overflowY: 'auto' },
   modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   modalTitle: { fontSize: 17, color: '#1a3c5e', margin: 0, fontWeight: 700 },
   closeBtn: { background: 'none', border: 'none', cursor: 'pointer', color: '#888', padding: 4 },
@@ -187,4 +234,14 @@ const styles = {
   detailValue: { fontSize: 14, color: '#1a3c5e', fontWeight: 600, textAlign: 'right', maxWidth: '60%' },
   btnClose: { background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8,
     padding: '9px 20px', cursor: 'pointer', fontWeight: 600, fontSize: 14 },
+  // Styles cartes mobile
+  card: { background: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 10,
+    boxShadow: '0 1px 4px rgba(0,0,0,0.07)', border: '1px solid #f0f2f5' },
+  cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  cardDate: { fontSize: 12, color: '#888' },
+  cardProduit: { fontSize: 15, fontWeight: 700, color: '#1a3c5e', marginBottom: 8 },
+  cardRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+    padding: '5px 0', borderTop: '1px solid #f5f5f5' },
+  cardLabel: { fontSize: 12, color: '#888' },
+  cardVal: { fontSize: 13, fontWeight: 600, color: '#333' },
 }

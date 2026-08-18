@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { CalendarClock, AlertTriangle, Search, X } from 'lucide-react'
 import { getLotsPerimantBientot } from '../api/lots'
 import Layout from '../components/Layout'
@@ -9,10 +9,21 @@ import { Link } from 'react-router-dom'
 
 const PAGE_SIZE = 10
 
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const h = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', h)
+    return () => window.removeEventListener('resize', h)
+  }, [])
+  return isMobile
+}
+
 export default function LotsPeremption() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [filtreUrgence, setFiltreUrgence] = useState('')
+  const isMobile = useIsMobile()
 
   const { data: lots = [], isLoading } = useQuery({
     queryKey: ['lots-peremption'],
@@ -81,51 +92,79 @@ export default function LotsPeremption() {
 
       {isLoading ? <Spinner /> : (
         <div style={styles.tableWrap}>
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                {['Produit', 'N° Lot', 'Date acquisition', 'Date péremption', 'Jours restants', 'Qté restante', 'Urgence'].map(h => (
-                  <th key={h} style={styles.th}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
+          {isMobile ? (
+            <div style={{ padding: '8px 0' }}>
               {paginated.map(l => {
                 const days = getDaysLeft(l.datePeremption)
                 const urgent = days <= 30
                 return (
-                  <tr key={l.id}>
-                    <td style={styles.td}>
-                      <Link to={`/produits/${l.produitId}`} style={{ color: '#1a3c5e', fontWeight: 600 }}>
+                  <div key={l.id} style={styles.card}>
+                    <div style={styles.cardTop}>
+                      <Link to={`/produits/${l.produitId}`} style={{ fontSize: 15, fontWeight: 700, color: '#1a3c5e', textDecoration: 'none' }}>
                         {l.produitNom}
                       </Link>
-                    </td>
-                    <td style={styles.td}>{l.numeroLot}</td>
-                    <td style={styles.td}>{l.dateAcquisition}</td>
-                    <td style={{ ...styles.td, color: urgent ? '#e74c3c' : '#e67e22', fontWeight: 600 }}>
-                      {l.datePeremption}
-                    </td>
-                    <td style={{ ...styles.td, fontWeight: 700, color: urgent ? '#e74c3c' : '#e67e22' }}>
-                      {days} j
-                    </td>
-                    <td style={styles.td}>{l.quantiteRestante}</td>
-                    <td style={styles.td}>
                       {urgent
                         ? <span style={styles.badgeUrgent}><AlertTriangle size={11} /> Urgent</span>
                         : <span style={styles.badgeWarn}><CalendarClock size={11} /> Proche</span>}
-                    </td>
-                  </tr>
+                    </div>
+                    <div style={styles.cardRow}>
+                      <span style={styles.cardLabel}>N° Lot</span>
+                      <span style={styles.cardVal}>{l.numeroLot}</span>
+                    </div>
+                    <div style={styles.cardRow}>
+                      <span style={styles.cardLabel}>Péremption</span>
+                      <span style={{ ...styles.cardVal, color: urgent ? '#e74c3c' : '#e67e22' }}>{l.datePeremption}</span>
+                    </div>
+                    <div style={styles.cardRow}>
+                      <span style={styles.cardLabel}>Jours restants</span>
+                      <span style={{ ...styles.cardVal, color: urgent ? '#e74c3c' : '#e67e22', fontWeight: 700 }}>{days} j</span>
+                    </div>
+                    <div style={styles.cardRow}>
+                      <span style={styles.cardLabel}>Quantité restante</span>
+                      <span style={styles.cardVal}>{l.quantiteRestante}</span>
+                    </div>
+                  </div>
                 )
               })}
-              {filtered.length === 0 && (
+              {filtered.length === 0 && <div style={{ textAlign: 'center', color: '#aaa', padding: 32 }}>Aucun résultat</div>}
+            </div>
+          ) : (
+            <table style={styles.table}>
+              <thead>
                 <tr>
-                  <td colSpan={7} style={{ ...styles.td, textAlign: 'center', color: '#aaa', padding: 40 }}>
-                    Aucun résultat
-                  </td>
+                  {['Produit', 'N° Lot', 'Date acquisition', 'Date péremption', 'Jours restants', 'Qté restante', 'Urgence'].map(h => (
+                    <th key={h} style={styles.th}>{h}</th>
+                  ))}
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {paginated.map(l => {
+                  const days = getDaysLeft(l.datePeremption)
+                  const urgent = days <= 30
+                  return (
+                    <tr key={l.id}>
+                      <td style={styles.td}>
+                        <Link to={`/produits/${l.produitId}`} style={{ color: '#1a3c5e', fontWeight: 600 }}>{l.produitNom}</Link>
+                      </td>
+                      <td style={styles.td}>{l.numeroLot}</td>
+                      <td style={styles.td}>{l.dateAcquisition}</td>
+                      <td style={{ ...styles.td, color: urgent ? '#e74c3c' : '#e67e22', fontWeight: 600 }}>{l.datePeremption}</td>
+                      <td style={{ ...styles.td, fontWeight: 700, color: urgent ? '#e74c3c' : '#e67e22' }}>{days} j</td>
+                      <td style={styles.td}>{l.quantiteRestante}</td>
+                      <td style={styles.td}>
+                        {urgent
+                          ? <span style={styles.badgeUrgent}><AlertTriangle size={11} /> Urgent</span>
+                          : <span style={styles.badgeWarn}><CalendarClock size={11} /> Proche</span>}
+                      </td>
+                    </tr>
+                  )
+                })}
+                {filtered.length === 0 && (
+                  <tr><td colSpan={7} style={{ ...styles.td, textAlign: 'center', color: '#aaa', padding: 40 }}>Aucun résultat</td></tr>
+                )}
+              </tbody>
+            </table>
+          )}
           <Pagination page={page} totalPages={totalPages} onChange={setPage} />
         </div>
       )}
@@ -153,4 +192,9 @@ const styles = {
   td: { padding: '11px 14px', fontSize: 14, borderBottom: '1px solid #f0f2f5' },
   badgeUrgent: { background: '#fdecea', color: '#e74c3c', borderRadius: 20, padding: '3px 10px', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 },
   badgeWarn: { background: '#fef3e2', color: '#e67e22', borderRadius: 20, padding: '3px 10px', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 },
+  card: { background: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 10, boxShadow: '0 1px 4px rgba(0,0,0,0.07)', border: '1px solid #f0f2f5' },
+  cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  cardRow: { display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderTop: '1px solid #f5f5f5' },
+  cardLabel: { fontSize: 12, color: '#888' },
+  cardVal: { fontSize: 13, fontWeight: 600, color: '#333' },
 }

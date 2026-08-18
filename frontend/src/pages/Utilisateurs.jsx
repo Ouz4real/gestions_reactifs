@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { UserPlus, UserCheck, UserX, X, ShieldCheck, Pencil, Trash2, Power } from 'lucide-react'
@@ -22,6 +22,16 @@ const ROLE_LABELS = {
   ROLE_MAJOR: 'Major', ROLE_TECHNICIEN: 'Technicien',
 }
 const PAGE_SIZE = 8
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const h = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', h)
+    return () => window.removeEventListener('resize', h)
+  }, [])
+  return isMobile
+}
 
 export default function Utilisateurs() {
   const qc = useQueryClient()
@@ -70,6 +80,7 @@ export default function Utilisateurs() {
     setValue('motDePasse', '')
   }
   const closeModal = () => { setModal(false); reset(); setError(null) }
+  const isMobile = useIsMobile()
 
   const handleSubmitForm = (data) => {
     if (modal?.id) {
@@ -93,74 +104,89 @@ export default function Utilisateurs() {
         const paginated = utilisateurs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
         return (
           <div style={styles.tableWrap}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  {['Utilisateur', 'Email', 'Rôle', 'Statut', 'Actions'].map(h => (
-                    <th key={h} style={styles.th}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
+            {isMobile ? (
+              <div style={{ padding: '8px 0' }}>
                 {paginated.map(u => (
-                  <tr key={u.id}>
-                    <td style={styles.td}>
-                      <div style={styles.userCell}>
+                  <div key={u.id} style={styles.card}>
+                    <div style={styles.cardTop}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div style={styles.avatar}>{u.prenom?.[0]}{u.nom?.[0]}</div>
-                        <div><div style={styles.userName}>{u.prenom} {u.nom}</div></div>
+                        <div>
+                          <div style={styles.userName}>{u.prenom} {u.nom}</div>
+                          <div style={{ fontSize: 12, color: '#888' }}>{u.email}</div>
+                        </div>
                       </div>
-                    </td>
-                    <td style={styles.td}>{u.email}</td>
-                    <td style={styles.td}>
-                      <span style={{
-                        background: ROLE_COLORS[u.role]?.bg,
-                        color: ROLE_COLORS[u.role]?.color,
-                        borderRadius: 20,
-                        padding: '4px 12px',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        display: 'inline-block',
-                      }}>
+                      <span style={{ background: ROLE_COLORS[u.role]?.bg, color: ROLE_COLORS[u.role]?.color,
+                        borderRadius: 20, padding: '3px 10px', fontSize: 11, fontWeight: 700 }}>
                         {ROLE_LABELS[u.role]}
                       </span>
-                    </td>
-                    <td style={styles.td}>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
                       <span style={u.actif ? styles.badgeOk : styles.badgeOff}>
                         {u.actif ? <><UserCheck size={11} /> Actif</> : <><UserX size={11} /> Désactivé</>}
                       </span>
-                    </td>
-                    <td style={styles.td}>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        {/* Modifier */}
-                        <button
-                          style={styles.iconBtn}
-                          title="Modifier"
-                          onClick={() => openEdit(u)}
-                        >
-                          <Pencil size={15} color="#2563eb" />
+                        <button style={styles.iconBtn} onClick={() => openEdit(u)}><Pencil size={14} color="#2563eb" /></button>
+                        <button style={{ ...styles.iconBtn, background: u.actif ? '#fef3e2' : '#eafaf1' }}
+                          onClick={() => toggleMutation.mutate(u.id)}>
+                          <Power size={14} color={u.actif ? '#e67e22' : '#27ae60'} />
                         </button>
-                        {/* Activer / Désactiver */}
-                        <button
-                          style={{ ...styles.iconBtn, background: u.actif ? '#fef3e2' : '#eafaf1' }}
-                          title={u.actif ? 'Désactiver' : 'Activer'}
-                          onClick={() => toggleMutation.mutate(u.id)}
-                        >
-                          <Power size={15} color={u.actif ? '#e67e22' : '#27ae60'} />
-                        </button>
-                        {/* Supprimer */}
-                        <button
-                          style={{ ...styles.iconBtn, background: '#fdecea' }}
-                          title="Supprimer"
-                          onClick={() => setDeleteTarget(u)}
-                        >
-                          <Trash2 size={15} color="#e74c3c" />
+                        <button style={{ ...styles.iconBtn, background: '#fdecea' }} onClick={() => setDeleteTarget(u)}>
+                          <Trash2 size={14} color="#e74c3c" />
                         </button>
                       </div>
-                    </td>
-                  </tr>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+                {utilisateurs.length === 0 && <div style={{ textAlign: 'center', color: '#aaa', padding: 32 }}>Aucun utilisateur</div>}
+              </div>
+            ) : (
+              <table style={styles.table}>
+                <thead>
+                  <tr>
+                    {['Utilisateur', 'Email', 'Rôle', 'Statut', 'Actions'].map(h => (
+                      <th key={h} style={styles.th}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginated.map(u => (
+                    <tr key={u.id}>
+                      <td style={styles.td}>
+                        <div style={styles.userCell}>
+                          <div style={styles.avatar}>{u.prenom?.[0]}{u.nom?.[0]}</div>
+                          <div><div style={styles.userName}>{u.prenom} {u.nom}</div></div>
+                        </div>
+                      </td>
+                      <td style={styles.td}>{u.email}</td>
+                      <td style={styles.td}>
+                        <span style={{ background: ROLE_COLORS[u.role]?.bg, color: ROLE_COLORS[u.role]?.color,
+                          borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 700, display: 'inline-block' }}>
+                          {ROLE_LABELS[u.role]}
+                        </span>
+                      </td>
+                      <td style={styles.td}>
+                        <span style={u.actif ? styles.badgeOk : styles.badgeOff}>
+                          {u.actif ? <><UserCheck size={11} /> Actif</> : <><UserX size={11} /> Désactivé</>}
+                        </span>
+                      </td>
+                      <td style={styles.td}>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button style={styles.iconBtn} title="Modifier" onClick={() => openEdit(u)}><Pencil size={15} color="#2563eb" /></button>
+                          <button style={{ ...styles.iconBtn, background: u.actif ? '#fef3e2' : '#eafaf1' }}
+                            title={u.actif ? 'Désactiver' : 'Activer'} onClick={() => toggleMutation.mutate(u.id)}>
+                            <Power size={15} color={u.actif ? '#e67e22' : '#27ae60'} />
+                          </button>
+                          <button style={{ ...styles.iconBtn, background: '#fdecea' }} title="Supprimer" onClick={() => setDeleteTarget(u)}>
+                            <Trash2 size={15} color="#e74c3c" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
             <Pagination page={page} totalPages={totalPages} onChange={setPage} />
           </div>
         )
@@ -253,7 +279,7 @@ const styles = {
     background: '#e8f0fe', transition: 'opacity 0.15s',
   },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
-  modal: { background: '#fff', borderRadius: 14, padding: 28, width: 460, boxShadow: '0 8px 40px rgba(0,0,0,0.18)' },
+  modal: { background: '#fff', borderRadius: 14, padding: 28, width: 'min(460px, 95vw)', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 8px 40px rgba(0,0,0,0.18)' },
   modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   modalTitle: { fontSize: 17, color: '#1a3c5e', margin: 0, fontWeight: 700 },
   closeBtn: { background: 'none', border: 'none', cursor: 'pointer', color: '#888', padding: 4 },
@@ -261,4 +287,6 @@ const styles = {
   input: { width: '100%', padding: '9px 12px', border: '1px solid #e0e4ea', borderRadius: 8, fontSize: 14, boxSizing: 'border-box' },
   btnPrimary: { background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', cursor: 'pointer', fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 },
   btnSecondary: { background: '#f1f3f5', color: '#444', border: 'none', borderRadius: 8, padding: '9px 18px', cursor: 'pointer', fontWeight: 600, fontSize: 14 },
+  card: { background: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 10, boxShadow: '0 1px 4px rgba(0,0,0,0.07)', border: '1px solid #f0f2f5' },
+  cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 },
 }

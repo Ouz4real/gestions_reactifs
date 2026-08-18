@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { UserCheck, UserX, Clock, CheckCircle, XCircle, Calendar, Eye, X } from 'lucide-react'
 import { getDemandesCompte, approuverDemandeCompte, rejeterDemandeCompte } from '../api/auth'
 import Layout from '../components/Layout'
@@ -16,6 +16,16 @@ const STATUT_CONFIG = {
   EN_ATTENTE: { bg: '#fef3e2', color: '#e67e22', Icon: Clock,        label: 'En attente' },
   APPROUVEE:  { bg: '#eafaf1', color: '#27ae60', Icon: CheckCircle,  label: 'Approuvée' },
   REJETEE:    { bg: '#fdecea', color: '#e74c3c', Icon: XCircle,      label: 'Rejetée' },
+}
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const h = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', h)
+    return () => window.removeEventListener('resize', h)
+  }, [])
+  return isMobile
 }
 
 export default function DemandesCompte() {
@@ -46,6 +56,7 @@ export default function DemandesCompte() {
 
   const enAttente = demandes.filter(d => d.statut === 'EN_ATTENTE')
   const traitees  = demandes.filter(d => d.statut !== 'EN_ATTENTE')
+  const isMobile  = useIsMobile()
 
   return (
     <Layout>
@@ -134,45 +145,83 @@ export default function DemandesCompte() {
           {traitees.length > 0 && (
             <div style={styles.section}>
               <h3 style={styles.sectionTitle}>Historique</h3>
-              <table style={styles.table}>
-                <thead>
-                  <tr>
-                    {['Utilisateur', 'Email', 'Rôle demandé', 'Statut', 'Date', 'Actions'].map(h => (
-                      <th key={h} style={styles.th}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
+              {isMobile ? (
+                <div>
                   {traitees.map(d => {
                     const cfg = STATUT_CONFIG[d.statut]
                     return (
-                      <tr key={d.id}>
-                        <td style={styles.td}>
+                      <div key={d.id} style={styles.histCard}>
+                        <div style={styles.histCardTop}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div style={{ ...styles.avatar, width: 28, height: 28, fontSize: 11 }}>
+                            <div style={{ ...styles.avatar, width: 30, height: 30, fontSize: 11 }}>
                               {d.prenom?.[0]}{d.nom?.[0]}
                             </div>
-                            {d.prenom} {d.nom}
+                            <div>
+                              <div style={{ fontSize: 14, fontWeight: 700, color: '#1a3c5e' }}>{d.prenom} {d.nom}</div>
+                              <div style={{ fontSize: 11, color: '#888' }}>{d.email}</div>
+                            </div>
                           </div>
-                        </td>
-                        <td style={styles.td}>{d.email}</td>
-                        <td style={styles.td}>{ROLE_LABELS[d.roledemande]}</td>
-                        <td style={styles.td}>
                           <span style={{ ...styles.badge, background: cfg.bg, color: cfg.color }}>
                             <cfg.Icon size={11} /> {cfg.label}
                           </span>
-                        </td>
-                        <td style={styles.td}>{new Date(d.dateCreation).toLocaleDateString('fr-FR')}</td>
-                        <td style={styles.td}>
-                          <button style={styles.btnDetail} onClick={() => setDetail(d)}>
-                            <Eye size={14} /> Voir détails
-                          </button>
-                        </td>
-                      </tr>
+                        </div>
+                        <div style={styles.histRow}>
+                          <span style={styles.histLabel}>Rôle demandé</span>
+                          <span style={styles.histVal}>{ROLE_LABELS[d.roledemande]}</span>
+                        </div>
+                        <div style={styles.histRow}>
+                          <span style={styles.histLabel}>Date</span>
+                          <span style={styles.histVal}>{new Date(d.dateCreation).toLocaleDateString('fr-FR')}</span>
+                        </div>
+                        <button style={{ ...styles.btnDetail, marginTop: 10, width: '100%', justifyContent: 'center' }}
+                          onClick={() => setDetail(d)}>
+                          <Eye size={14} /> Voir détails
+                        </button>
+                      </div>
                     )
                   })}
-                </tbody>
-              </table>
+                </div>
+              ) : (
+                <table style={styles.table}>
+                  <thead>
+                    <tr>
+                      {['Utilisateur', 'Email', 'Rôle demandé', 'Statut', 'Date', 'Actions'].map(h => (
+                        <th key={h} style={styles.th}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {traitees.map(d => {
+                      const cfg = STATUT_CONFIG[d.statut]
+                      return (
+                        <tr key={d.id}>
+                          <td style={styles.td}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <div style={{ ...styles.avatar, width: 28, height: 28, fontSize: 11 }}>
+                                {d.prenom?.[0]}{d.nom?.[0]}
+                              </div>
+                              {d.prenom} {d.nom}
+                            </div>
+                          </td>
+                          <td style={styles.td}>{d.email}</td>
+                          <td style={styles.td}>{ROLE_LABELS[d.roledemande]}</td>
+                          <td style={styles.td}>
+                            <span style={{ ...styles.badge, background: cfg.bg, color: cfg.color }}>
+                              <cfg.Icon size={11} /> {cfg.label}
+                            </span>
+                          </td>
+                          <td style={styles.td}>{new Date(d.dateCreation).toLocaleDateString('fr-FR')}</td>
+                          <td style={styles.td}>
+                            <button style={styles.btnDetail} onClick={() => setDetail(d)}>
+                              <Eye size={14} /> Voir détails
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
           )}
         </>
@@ -231,7 +280,7 @@ const styles = {
   section: { marginBottom: 28 },
   sectionTitle: { fontSize: 15, fontWeight: 700, color: '#1a3c5e', marginBottom: 16,
     display: 'flex', alignItems: 'center', gap: 8 },
-  cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 },
+  cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 },
   card: { background: '#fff', borderRadius: 12, padding: 20, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' },
   cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
   avatarWrap: { display: 'flex', alignItems: 'center', gap: 10 },
@@ -263,7 +312,7 @@ const styles = {
   btnDetail: { display: 'inline-flex', alignItems: 'center', gap: 6, background: '#e8f0fe',
     color: '#2563eb', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
-  modal: { background: '#fff', borderRadius: 14, padding: 28, width: 460, boxShadow: '0 8px 40px rgba(0,0,0,0.18)' },
+  modal: { background: '#fff', borderRadius: 14, padding: 28, width: 'min(460px, 95vw)', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 8px 40px rgba(0,0,0,0.18)' },
   modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   modalTitle: { fontSize: 17, color: '#1a3c5e', margin: 0, fontWeight: 700 },
   closeBtn: { background: 'none', border: 'none', cursor: 'pointer', color: '#888', padding: 4 },
@@ -274,4 +323,9 @@ const styles = {
   bigEmail: { fontSize: 12, color: '#888', marginTop: 2 },
   detailGrid: { display: 'flex', flexDirection: 'column' },
   btnClose: { background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 20px', cursor: 'pointer', fontWeight: 600, fontSize: 14 },
+  histCard: { background: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 10, boxShadow: '0 1px 4px rgba(0,0,0,0.07)', border: '1px solid #f0f2f5' },
+  histCardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8, flexWrap: 'wrap', gap: 6 },
+  histRow: { display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderTop: '1px solid #f5f5f5' },
+  histLabel: { fontSize: 12, color: '#888' },
+  histVal: { fontSize: 13, fontWeight: 600, color: '#333' },
 }
