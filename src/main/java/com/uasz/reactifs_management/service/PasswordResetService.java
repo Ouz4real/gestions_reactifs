@@ -4,7 +4,6 @@ import com.uasz.reactifs_management.entity.TokenReset;
 import com.uasz.reactifs_management.entity.Utilisateur;
 import com.uasz.reactifs_management.repository.TokenResetRepository;
 import com.uasz.reactifs_management.repository.UtilisateurRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,7 +14,6 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 @Transactional
 public class PasswordResetService {
@@ -24,9 +22,19 @@ public class PasswordResetService {
     private final TokenResetRepository tokenResetRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final String frontendUrl;
 
-    @Value("${app.frontend.url:http://localhost:3000}")
-    private String frontendUrl;
+    public PasswordResetService(UtilisateurRepository utilisateurRepository,
+                                 TokenResetRepository tokenResetRepository,
+                                 PasswordEncoder passwordEncoder,
+                                 EmailService emailService,
+                                 @Value("${app.frontend.url:http://localhost:3000}") String frontendUrl) {
+        this.utilisateurRepository = utilisateurRepository;
+        this.tokenResetRepository = tokenResetRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
+        this.frontendUrl = frontendUrl;
+    }
 
     /**
      * Étape 1 — L'utilisateur saisit son email.

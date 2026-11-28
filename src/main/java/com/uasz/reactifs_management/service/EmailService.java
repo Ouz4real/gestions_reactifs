@@ -15,15 +15,15 @@ import java.time.Year;
 public class EmailService {
 
     private final JavaMailSender mailSender;
+    private final String expediteur;
+    private final String frontendUrl;
 
-    @Value("${spring.mail.username:non-configure}")
-    private String expediteur;
-
-    @Value("${app.frontend.url:http://localhost:3000}")
-    private String frontendUrl;
-
-    public EmailService(org.springframework.beans.factory.ObjectProvider<JavaMailSender> mailSenderProvider) {
+    public EmailService(org.springframework.beans.factory.ObjectProvider<JavaMailSender> mailSenderProvider,
+                        @Value("${spring.mail.username:non-configure}") String expediteur,
+                        @Value("${app.frontend.url:http://localhost:3000}") String frontendUrl) {
         this.mailSender = mailSenderProvider.getIfAvailable();
+        this.expediteur = expediteur;
+        this.frontendUrl = frontendUrl;
     }
 
     private boolean isConfigured() {
